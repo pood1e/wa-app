@@ -165,8 +165,13 @@ func iosMethodStatuses(statuses []*waappv1.VerificationMethodStatus) []wacore.Ve
 }
 
 func iosResultError(response *protocolv1.IOSRegistrationResponse, err error) error {
-	if response.GetReason() == "too_recent" || response.GetReason() == "temporarily_unavailable" || errors.Is(err, ios.ErrCodeCooldown) || errors.Is(err, ios.ErrPasswordCooldown) {
+	if response.GetReason() == "too_recent" || response.GetReason() == "temporarily_unavailable" ||
+		(response.GetReason() == "challenge" && max(response.GetRecaptchaWait(), response.GetRetryAfter()) > 0) ||
+		errors.Is(err, ios.ErrCodeCooldown) || errors.Is(err, ios.ErrPasswordCooldown) {
 		return shared.NewError(waappv1.WaErrorCode_WA_ERROR_CODE_RATE_LIMITED, "iOS verification is temporarily unavailable or cooling down", true)
+	}
+	if errors.Is(err, ios.ErrRecaptchaUnavailable) {
+		return shared.NewError(waappv1.WaErrorCode_WA_ERROR_CODE_ROUTE_UNAVAILABLE, "iOS registration requires a reCAPTCHA SDK provider", true)
 	}
 	if err != nil {
 		message := "iOS registration request or response failed"
@@ -192,6 +197,9 @@ func iosResultError(response *protocolv1.IOSRegistrationResponse, err error) err
 			message = fmt.Sprintf("iOS registration server returned HTTP %d", upstream.StatusCode)
 		}
 		return shared.NewError(waappv1.WaErrorCode_WA_ERROR_CODE_ROUTE_UNAVAILABLE, message, true)
+	}
+	if response.GetReason() == "challenge" {
+		return shared.NewError(waappv1.WaErrorCode_WA_ERROR_CODE_VERIFICATION_REQUIRED, "iOS registration requires additional verification", true)
 	}
 	return shared.NewError(waappv1.WaErrorCode_WA_ERROR_CODE_REJECTED, "iOS verification was rejected", false)
 }

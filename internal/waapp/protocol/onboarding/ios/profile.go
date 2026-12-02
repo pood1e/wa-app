@@ -9,12 +9,12 @@ import (
 	protocolv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/protocol/v1"
 )
 
-const defaultAppVersion = "26.46.72"
+const defaultAppVersion = "26.47.73"
 
-//go:embed ios-26.46.72.pb
+//go:embed ios-26.47.73.pb
 var profileData string
 
-//go:embed ios-business-26.46.72.pb
+//go:embed ios-business-26.47.73.pb
 var businessProfileData string
 
 // DefaultProfile returns an independent copy of the bundled iOS build material.

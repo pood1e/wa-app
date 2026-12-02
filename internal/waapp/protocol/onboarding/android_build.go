@@ -19,7 +19,7 @@ import (
 	"github.com/pood1e/wa-app/internal/waapp/protocol/wire"
 )
 
-//go:embed android-2.26.46.71.pb
+//go:embed android-2.26.47.78.pb
 var androidBuildData string
 
 // DefaultAndroidBuild returns an independent copy of the bundled APK material.

@@ -78,8 +78,8 @@ func TestDefaultAndroidBuildOwnsBuildMaterial(t *testing.T) {
 		size    uint64
 		digest  string
 	}{
-		{"personal", DefaultAndroidBuild, "2.26.46.71", 264607149, 161462963, "65bb1ef033f06da08a731d513aadae2c1439542b05856597b9e2ffadced44724"},
-		{"business", DefaultBusinessAndroidBuild, "2.26.45.83", 264508303, 102810201, "a492b7fd05a4952805e0e196e3725bb3574f5ed2813de162cf6489564e10fbcb"},
+		{"personal", DefaultAndroidBuild, "2.26.47.78", 264707849, 164904713, "ef6878c7eecef97362f9c63b264e782e887c70e009e79717ca703bdd01ec1287"},
+		{"business", DefaultBusinessAndroidBuild, "2.26.47.76", 264707603, 107402754, "59bb36cd1f68335ed937b24890c0696ff168e335699db8aba00c0b3a12c8a248"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			first, err := test.load()

@@ -122,9 +122,17 @@ func (p registrationParameters) request(path, method, code string, now time.Time
 		query = append(query, parameter{"method", method}, parameter{"sim_mcc", "000"}, parameter{"sim_mnc", "000"},
 			parameter{"ios_id", p.iosID}, parameter{"token", p.token})
 	case "register":
-		query = append(query, parameter{"code", code}, parameter{"entered", "1"})
+		entered := "1"
+		if method == "recaptcha" {
+			code = strings.ReplaceAll(url.QueryEscape(code), "+", "%20")
+			entered = "2"
+		}
+		query = append(query, parameter{"code", code}, parameter{"entered", entered})
 		if method != "" {
 			query = append(query, parameter{"method", method})
+		}
+		if method == "recaptcha" {
+			query = append(query, parameter{"context", "challenge"})
 		}
 		query = append(query, parameter{"ios_id", p.iosID})
 	case "password":

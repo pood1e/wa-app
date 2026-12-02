@@ -29,8 +29,8 @@ func TestAndroidFlowUsesIndependentLogicalClientParameters(t *testing.T) {
 		parameters *protocolv1.AndroidClientParameters
 		userAgent  string
 	}{
-		{"default", DefaultAndroidClient(), "WhatsApp/2.26.46.71 Android/17 Device/Google-Pixel_6_Pro"},
-		{"other client", protocoltest.AndroidClient(), "WhatsApp/2.26.46.71 Android/17 Device/Synthetic-TestPhone"},
+		{"default", DefaultAndroidClient(), "WhatsApp/2.26.47.78 Android/17 Device/Google-Pixel_6_Pro"},
+		{"other client", protocoltest.AndroidClient(), "WhatsApp/2.26.47.78 Android/17 Device/Synthetic-TestPhone"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := proto.Clone(tc.parameters)

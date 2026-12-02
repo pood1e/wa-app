@@ -17,16 +17,19 @@ func TestBundledProfilesKeepBuildAndClientVersionsAligned(t *testing.T) {
 		kind  modelv1.WAAccountType
 		agent string
 	}{
-		{"personal", DefaultProfile, modelv1.WAAccountType_WA_ACCOUNT_TYPE_PERSONAL, "WhatsApp/2.26.46.72 iOS/"},
-		{"business", DefaultBusinessProfile, modelv1.WAAccountType_WA_ACCOUNT_TYPE_BUSINESS, "WhatsApp/2.26.46.72 SMB iOS/"},
+		{"personal", DefaultProfile, modelv1.WAAccountType_WA_ACCOUNT_TYPE_PERSONAL, "WhatsApp/2.26.47.73 iOS/"},
+		{"business", DefaultBusinessProfile, modelv1.WAAccountType_WA_ACCOUNT_TYPE_BUSINESS, "WhatsApp/2.26.47.73 SMB iOS/"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			first, err := test.load()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if first.GetAppVersion() != "26.46.72" || first.GetClient().GetAppVersion() != "2.26.46.72" || first.GetClient().GetAccountType() != test.kind || !strings.HasPrefix(first.GetUserAgent(), test.agent) {
+			if first.GetAppVersion() != "26.47.73" || first.GetClient().GetAppVersion() != "2.26.47.73" || first.GetClient().GetAccountType() != test.kind || !strings.HasPrefix(first.GetUserAgent(), test.agent) {
 				t.Fatal("bundled iOS profile has mismatched native metadata")
+			}
+			if len(first.GetRecaptchaSiteKey()) != 40 {
+				t.Fatal("bundled iOS profile is missing its native reCAPTCHA configuration")
 			}
 			want := proto.Clone(first)
 			first.BuildHash = "changed"

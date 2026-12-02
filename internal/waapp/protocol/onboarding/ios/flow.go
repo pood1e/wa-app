@@ -24,6 +24,8 @@ const (
 	registrationCodeUncertain
 	registrationAwaitingCode
 	registrationVerifyUncertain
+	registrationAwaitingRecaptcha
+	registrationRecaptchaUncertain
 	registrationAwaitingPassword
 	registrationPasswordUncertain
 	registrationComplete
@@ -53,6 +55,7 @@ type Flow struct {
 	channels         map[waappv1.VerificationDeliveryMethod]verificationChannel
 	method           waappv1.VerificationDeliveryMethod
 	codeLength       int
+	registerRetryAt  time.Time
 	passwordRetryAt  time.Time
 	recaptcha        waappv1.RecaptchaServiceClient
 	recaptchaSiteKey string
@@ -145,7 +148,7 @@ func (f *Flow) RequestCode(ctx context.Context, method waappv1.VerificationDeliv
 	if err != nil {
 		return nil, err
 	}
-	result, err := f.sendCodeRequest(ctx, request, name)
+	result, err := f.sendWithRecaptcha(ctx, request, "code", name)
 	if err == nil && result.GetStatus() == "sent" && result.GetMethod() == name {
 		f.stage = registrationAwaitingCode
 		f.method, f.codeLength = method, VerificationCodeLength(result, method)
@@ -157,16 +160,20 @@ func (f *Flow) RequestCode(ctx context.Context, method waappv1.VerificationDeliv
 	return result, err
 }
 
-// SubmitCode verifies one fresh code through the channel used to request it.
+// SubmitCode verifies a code or continues its pending SDK challenge.
 // An explicit submission can resolve an uncertain verification using the same keys.
 func (f *Flow) SubmitCode(ctx context.Context, method waappv1.VerificationDeliveryMethod, code string) (*protocolv1.IOSRegistrationResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.available(registrationAwaitingCode) && !f.available(registrationVerifyUncertain) {
+	if !f.available(registrationAwaitingCode) && !f.available(registrationVerifyUncertain) &&
+		!f.available(registrationAwaitingRecaptcha) && !f.available(registrationRecaptchaUncertain) {
 		return nil, ErrRegistrationState
 	}
 	if method != f.method {
 		return nil, ErrRegistrationState
+	}
+	if time.Now().Before(f.registerRetryAt) {
+		return nil, ErrCodeCooldown
 	}
 	if !decimal(code, f.codeLength, f.codeLength) {
 		return nil, errors.New("verification code has invalid length or characters")
@@ -175,12 +182,11 @@ func (f *Flow) SubmitCode(ctx context.Context, method waappv1.VerificationDelive
 	if method != waappv1.VerificationDeliveryMethod_VERIFICATION_DELIVERY_METHOD_SMS {
 		name, _ = verificationMethodName(method)
 	}
-	request, err := f.request(ctx, "register", name, code)
+	request, err := f.registerRequest(ctx, name, code)
 	if err != nil {
 		return nil, err
 	}
-	f.stage = registrationVerifyUncertain
-	result, err := f.http.send(request)
+	result, err := f.sendWithRecaptcha(ctx, request, "register", name)
 	if err == nil && result.GetStatus() == "ok" {
 		if result.GetLogin() == "" {
 			return nil, errors.New("iOS registration response identity is missing")
@@ -193,8 +199,6 @@ func (f *Flow) SubmitCode(ctx context.Context, method waappv1.VerificationDelive
 			f.awaitPassword(result)
 		case "missing", "stale":
 			f.stage = registrationProbed
-		default:
-			f.stage = registrationAwaitingCode
 		}
 	}
 	return result, err
@@ -226,6 +230,7 @@ func (f *Flow) Close(ctx context.Context) error {
 	f.phone, f.client, f.registered = nil, nil, nil
 	f.channels = nil
 	f.method, f.codeLength = 0, 0
+	f.registerRetryAt = time.Time{}
 	f.passwordRetryAt = time.Time{}
 	f.authorization = ""
 	f.recaptcha, f.recaptchaSiteKey = nil, ""
@@ -247,7 +252,8 @@ func (f *Flow) available(stage registrationStage) bool {
 func (f *Flow) OutcomeUnknown() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.stage == registrationCodeUncertain || f.stage == registrationVerifyUncertain || f.stage == registrationPasswordUncertain
+	return f.stage == registrationCodeUncertain || f.stage == registrationVerifyUncertain ||
+		f.stage == registrationRecaptchaUncertain || f.stage == registrationPasswordUncertain
 }
 
 func (f *Flow) request(ctx context.Context, path, method, code string) (*http.Request, error) {

@@ -7,7 +7,10 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 
+	protocolv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/protocol/v1"
+	waappv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/v1"
 	"github.com/pood1e/wa-app/internal/waapp/protocol/onboarding/ios"
 	"github.com/pood1e/wa-app/internal/waapp/shared"
 )
@@ -27,6 +30,27 @@ func TestIOSFailuresIdentifyTheBoundaryWithoutLeakingRPCDetails(t *testing.T) {
 			result := shared.ToProtoError(iosResultError(nil, test.err))
 			if result.GetMessage() != test.want || strings.Contains(result.GetMessage(), "PRIVATE_SENTINEL") {
 				t.Fatal("iOS error lost its source or leaked private RPC details")
+			}
+		})
+	}
+}
+
+func TestIOSRecaptchaErrorsPreserveRetrySemantics(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		response *protocolv1.IOSRegistrationResponse
+		err      error
+		code     waappv1.WaErrorCode
+	}{
+		{"missing SDK", nil, ios.ErrRecaptchaUnavailable, waappv1.WaErrorCode_WA_ERROR_CODE_ROUTE_UNAVAILABLE},
+		{"challenge", &protocolv1.IOSRegistrationResponse{Status: "fail", Reason: "challenge"}, nil, waappv1.WaErrorCode_WA_ERROR_CODE_VERIFICATION_REQUIRED},
+		{"challenge cooldown", &protocolv1.IOSRegistrationResponse{Status: "fail", Reason: "challenge", RecaptchaWait: proto.Int64(60)}, nil, waappv1.WaErrorCode_WA_ERROR_CODE_RATE_LIMITED},
+		{"retained cooldown", nil, ios.ErrCodeCooldown, waappv1.WaErrorCode_WA_ERROR_CODE_RATE_LIMITED},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result := shared.ToProtoError(iosResultError(tc.response, tc.err))
+			if result.GetCode() != tc.code || !result.GetRetryable() {
+				t.Fatal("reCAPTCHA error lost its retry semantics")
 			}
 		})
 	}

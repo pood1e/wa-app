@@ -6,7 +6,7 @@ import (
 	protocolv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/protocol/v1"
 )
 
-//go:embed android-business-2.26.45.83.pb
+//go:embed android-business-2.26.47.76.pb
 var androidBusinessBuildData string
 
 func DefaultBusinessAndroidBuild() (*protocolv1.AndroidBuildMaterial, error) {

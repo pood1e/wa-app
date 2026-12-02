@@ -67,6 +67,9 @@ func TestAndroidContinuesRequiredVerificationWithTheSameIdentity(t *testing.T) {
 	var codes, registers int
 	var identity url.Values
 	flow := androidVerificationTestFlow(t, func(route string, query url.Values) (int, string) {
+		if query.Has("age_source") || query.Has("jurisdiction") {
+			t.Error("response metadata was copied into a registration request")
+		}
 		if identity == nil {
 			identity = query
 		}
@@ -78,16 +81,16 @@ func TestAndroidContinuesRequiredVerificationWithTheSameIdentity(t *testing.T) {
 		switch route {
 		case "/v2/code":
 			codes++
-			return http.StatusOK, `{"status":"sent","length":6}`
+			return http.StatusOK, `{"status":"sent","length":6,"age_source":"synthetic-source"}`
 		case "/v2/register":
 			registers++
 			if registers == 1 {
-				return http.StatusOK, `{"status":"fail","reason":"next_method_required","fallback_methods":["wa_old","sms"]}`
+				return http.StatusOK, `{"status":"fail","reason":"next_method_required","fallback_methods":["wa_old","sms"],"age_source":"synthetic-source"}`
 			}
 			if query.Get("method") != "sms" || query.Get("code") != "000007" {
 				t.Error("continuation lost its selected method or fresh code")
 			}
-			return http.StatusOK, `{"status":"ok","login":"12025550123","lid":"synthetic-lid"}`
+			return http.StatusOK, `{"status":"ok","login":"12025550123","lid":"synthetic-lid","age_source":"synthetic-source"}`
 		default:
 			t.Error("unexpected continuation request")
 			return http.StatusNotFound, ""

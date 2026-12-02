@@ -26,7 +26,7 @@ func TestBusinessRegistrationBindsNameToItsFlowIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = flow.Close() })
-	if build.GetAppVersion() != "2.26.45.83" || build.GetAccountType() != modelv1.WAAccountType_WA_ACCOUNT_TYPE_BUSINESS || flow.current.Client.GetAccountType() != modelv1.WAAccountType_WA_ACCOUNT_TYPE_BUSINESS || !strings.HasPrefix(state.NativeUserAgentForState(flow.current, build.GetAppVersion()), "WhatsApp/2.26.45.83 SMBA/") {
+	if build.GetAppVersion() != "2.26.47.76" || build.GetAccountType() != modelv1.WAAccountType_WA_ACCOUNT_TYPE_BUSINESS || flow.current.Client.GetAccountType() != modelv1.WAAccountType_WA_ACCOUNT_TYPE_BUSINESS || !strings.HasPrefix(state.NativeUserAgentForState(flow.current, build.GetAppVersion()), "WhatsApp/2.26.47.76 SMBA/") {
 		t.Fatal("business registration did not select its bundled native application")
 	}
 	request, err := flow.RegisterOrderedParamsWithWamsys(t.Context(), phone, waappv1.VerificationDeliveryMethod_VERIFICATION_DELIVERY_METHOD_WA_OLD, "012345", flow.current, "", nil, false, build.GetAppVersion())
