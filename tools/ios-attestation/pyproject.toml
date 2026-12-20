@@ -2,6 +2,8 @@
 name = "wa-ios-attestation"
 version = "0.1.0"
 readme = "README.md"
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
   "cbor2==6.1.5",

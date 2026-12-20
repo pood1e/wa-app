@@ -119,3 +119,7 @@ WA_TEST_PG_DSN 与 WA_TEST_VALKEY_URL 用于真实后端集成测试，数据库
 | [数据迁移](docs/migration.md) | 停写、备份、转换、切换与恢复 |
 | [Proto 契约](proto/byte/v/forge/waapp) | 公共 API 与私有协议状态 |
 | [iOS 注册联调](cmd/wa-ios-onboarding/README.md) | 命令行输入和流程控制 |
+
+## 许可证
+
+本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，第三方依赖遵循各自许可证。

@@ -2,6 +2,8 @@
 name = "wa-android-attestation"
 version = "0.1.0"
 readme = "README.md"
+license = "LicenseRef-MITNC-1.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
   "frida==17.24.2",
