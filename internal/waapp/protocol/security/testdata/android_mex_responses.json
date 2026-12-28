@@ -1,0 +1,77 @@
+[
+  {
+    "name": "set_twofa",
+    "operation": "SetTwofaMutation",
+    "document_id": "28092515560345874",
+    "data": {
+      "xwa2_set_twofa": {
+        "is_device_trusted": true,
+        "success": true,
+        "twofa_already_enabled": false
+      }
+    },
+    "argo_hex": "180c000200020303"
+  },
+  {
+    "name": "create_user",
+    "operation": "WWWCreateUser",
+    "document_id": "8548056818544135",
+    "data": {
+      "xwa2_ent_create_ent": {
+        "encrypted_fbid_and_access_token": {
+          "algorithm": "fixture-algorithm",
+          "data": "fixture-data",
+          "key": "fixture-key",
+          "nonce": "fixture-nonce",
+          "tag": "fixture-tag"
+        }
+      }
+    },
+    "argo_hex": "188001666978747572652d6b6579666978747572652d64617461666978747572652d746167666978747572652d6e6f6e6365666978747572652d616c676f726974686d1200001618161a220303"
+  },
+  {
+    "name": "refresh_token",
+    "operation": "WWWCreateAccessToken",
+    "document_id": "7956082757804344",
+    "data": {
+      "xwa2_ent_generate_access_tokens": {
+        "encrypted_fbid_and_access_token": {
+          "algorithm": "fixture-algorithm",
+          "data": "fixture-data",
+          "key": "fixture-key",
+          "nonce": "fixture-nonce",
+          "tag": "fixture-tag"
+        }
+      }
+    },
+    "argo_hex": "188001666978747572652d6b6579666978747572652d64617461666978747572652d746167666978747572652d6e6f6e6365666978747572652d616c676f726974686d10001618161a220303"
+  },
+  {
+    "name": "recovery",
+    "operation": "WWWTriggerAcountRecovery",
+    "document_id": "24896267680055094",
+    "data": {
+      "xwa2_ent_request_recovery_nonce": {
+        "fbid": "fixture-user"
+      }
+    },
+    "argo_hex": "1818666978747572652d757365720a0000180303"
+  },
+  {
+    "name": "exchange_nonce",
+    "operation": "WWWExchangeNonceForAccessToken",
+    "document_id": "25727187160203620",
+    "data": {
+      "xwa2_ent_exchange_nonce_and_password": {
+        "encrypted_fbid_and_access_token": {
+          "algorithm": "fixture-algorithm",
+          "data": "fixture-data",
+          "key": "fixture-key",
+          "nonce": "fixture-nonce",
+          "tag": "fixture-tag"
+        }
+      }
+    },
+    "argo_hex": "188001666978747572652d6b6579666978747572652d64617461666978747572652d746167666978747572652d6e6f6e6365666978747572652d616c676f726974686d140000001618161a220303"
+  }
+]

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	protocolv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/protocol/v1"
-	"github.com/pood1e/wa-app/internal/waapp/protocol/security"
 	"github.com/pood1e/wa-app/internal/waapp/protocol/state"
 	"github.com/pood1e/wa-app/internal/waapp/protocol/wire"
 )
@@ -38,7 +37,7 @@ func pairingTestIQ(t *testing.T, peer *ChatdTransport) wire.ChatdNode {
 	t.Helper()
 	request := deviceTestIQ(t, peer, "w:mex")
 	query, _ := ChatdChild(request, "query")
-	if query.Attrs["query_id"] != security.GetCertificates.DocumentID() {
+	if query.Attrs["query_id"] != "26134625216181237" {
 		t.Fatal("pairing did not request authenticated server certificates")
 	}
 	public, err := pairingCertificate()

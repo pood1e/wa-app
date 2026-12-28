@@ -1,0 +1,5 @@
+query SetTwofaMutation { xwa2_set_twofa { success twofa_already_enabled is_device_trusted } }
+query WWWTriggerAcountRecovery { xwa2_ent_request_recovery_nonce { fbid } }
+query WWWExchangeNonceForAccessToken {
+  xwa2_ent_exchange_nonce_and_password { encrypted_fbid_and_access_token { key data tag nonce algorithm } }
+}
