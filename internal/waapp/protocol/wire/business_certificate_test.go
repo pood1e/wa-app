@@ -48,7 +48,11 @@ func TestBusinessUserAgentKeepsMobilePrimaryPlatform(t *testing.T) {
 	} {
 		t.Run(test.want.String(), func(t *testing.T) {
 			var ua waWa6.ClientPayload_UserAgent
-			if err := proto.Unmarshal(BuildUserAgentPayload(UserAgentConfig{Platform: test.platform, AccountType: test.kind, Version: "2.26.42.74"}), &ua); err != nil || ua.GetPlatform() != test.want {
+			data, err := BuildUserAgentPayload(UserAgentConfig{Platform: test.platform, AccountType: test.kind, Version: "2.26.42.74"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := proto.Unmarshal(data, &ua); err != nil || ua.GetPlatform() != test.want {
 				t.Fatalf("platform=%v, want %v: %v", ua.GetPlatform(), test.want, err)
 			}
 		})

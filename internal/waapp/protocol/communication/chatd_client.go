@@ -117,7 +117,7 @@ func (c *ChatdClient) ReceiveBatch(ctx context.Context, state pstate.NativeState
 	return session.ReceiveBatch(ctx, input, clock)
 }
 
-func (c *ChatdClient) OpenSession(ctx context.Context, state pstate.NativeState, registeredIdentityID string, payloadBuilder func(pwire.LoginIdentity, pstate.NativeState, string) []byte, appVersion string) (*ChatdSession, error) {
+func (c *ChatdClient) OpenSession(ctx context.Context, state pstate.NativeState, registeredIdentityID string, payloadBuilder func(pwire.LoginIdentity, pstate.NativeState, string) ([]byte, error), appVersion string) (*ChatdSession, error) {
 	if err := requireChatdPlatform(state.Client); err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (c *ChatdClient) OpenSession(ctx context.Context, state pstate.NativeState,
 	return nil, fmt.Errorf("no chatd endpoint candidates")
 }
 
-func (c *ChatdClient) OpenEndpointSession(ctx context.Context, endpoint ChatdEndpoint, state pstate.NativeState, registeredIdentityID string, payloadBuilder func(pwire.LoginIdentity, pstate.NativeState, string) []byte, appVersion string) (*ChatdSession, error) {
+func (c *ChatdClient) OpenEndpointSession(ctx context.Context, endpoint ChatdEndpoint, state pstate.NativeState, registeredIdentityID string, payloadBuilder func(pwire.LoginIdentity, pstate.NativeState, string) ([]byte, error), appVersion string) (*ChatdSession, error) {
 	state.ChatStatic = EnsureChatStatic(state.ChatStatic)
 	privateKey, err := state.ChatStatic.PrivateBytes()
 	if err != nil {
@@ -168,7 +168,10 @@ func (c *ChatdClient) OpenEndpointSession(ctx context.Context, endpoint ChatdEnd
 	if err != nil {
 		return nil, pwire.ChatdPhase("decode chatd routing info", err)
 	}
-	loginPayload := payloadBuilder(identity, state, appVersion)
+	loginPayload, err := payloadBuilder(identity, state, appVersion)
+	if err != nil {
+		return nil, pwire.ChatdPhase("encode chatd login payload", err)
+	}
 	conn, err := c.Dial(ctx, endpoint)
 	if err != nil {
 		return nil, pwire.ChatdPhase("chatd dial", err)
