@@ -22,7 +22,10 @@ func TestChatdUserAgentUsesPersistedPlatform(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			client := &protocolv1.ClientMetadata{Platform: test.platform, AppVersion: "2.26.40.77", Manufacturer: "Apple", Device: "iPhone12,3"}
 			agent := ChatdUserAgentForState(state.NativeState{Client: client}, "unused-version")
-			data := wire.BuildUserAgentPayload(agent)
+			data, err := wire.BuildUserAgentPayload(agent)
+			if err != nil {
+				t.Fatal(err)
+			}
 			number, kind, size := protowire.ConsumeTag(data)
 			if size < 0 || number != 1 || kind != protowire.VarintType {
 				t.Fatal("user agent has no platform field")
