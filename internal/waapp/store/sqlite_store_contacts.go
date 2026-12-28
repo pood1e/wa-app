@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	waappv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/v1"
@@ -49,7 +48,7 @@ func (s *SQLiteStore) GetWAContact(ctx context.Context, contactID string) (*waap
 		return nil, err
 	}
 	wamodel.EnrichWAContactFallback(contact)
-	if err := s.enrichWAContactMessageStats(ctx, contact.GetWaAccountId(), contact); err != nil {
+	if err := s.enrichWAContactsMessageStats(ctx, contact.GetWaAccountId(), []*waappv1.WAContact{contact}); err != nil {
 		return nil, err
 	}
 	return contact, nil
@@ -73,7 +72,7 @@ func (s *SQLiteStore) GetWAContactByRef(ctx context.Context, waAccountIDValue st
 		return nil, err
 	}
 	wamodel.EnrichWAContactFallback(contact)
-	if err := s.enrichWAContactMessageStats(ctx, waAccountIDValue, contact); err != nil {
+	if err := s.enrichWAContactsMessageStats(ctx, waAccountIDValue, []*waappv1.WAContact{contact}); err != nil {
 		return nil, err
 	}
 	return contact, nil
@@ -95,19 +94,19 @@ func (s *SQLiteStore) ListWAContacts(ctx context.Context, waAccountIDValue strin
 	}
 	query += ` ORDER BY updated_at DESC, id DESC LIMIT ?`
 	args = append(args, lookahead)
-	items, err := sqliteListPayloads(ctx, s.db, func() *waappv1.WAContact { return &waappv1.WAContact{} }, query, args...)
+	items, err := sqliteListPayloads(ctx, s.queries, func() *waappv1.WAContact { return &waappv1.WAContact{} }, query, args...)
 	if err != nil {
 		return nil, "", err
-	}
-	for _, item := range items {
-		wamodel.EnrichWAContactFallback(item)
-		if err := s.enrichWAContactMessageStats(ctx, waAccountIDValue, item); err != nil {
-			return nil, "", err
-		}
 	}
 	items, nextCursor := shared.NewKeysetPage(items, limit, func(contact *waappv1.WAContact) shared.KeysetCursor {
 		return shared.KeysetCursorValue(shared.TimeFromProto(contact.GetAudit().GetUpdatedAt()), contact.GetContactId())
 	})
+	for _, item := range items {
+		wamodel.EnrichWAContactFallback(item)
+	}
+	if err := s.enrichWAContactsMessageStats(ctx, waAccountIDValue, items); err != nil {
+		return nil, "", err
+	}
 	return items, nextCursor, nil
 }
 
@@ -176,71 +175,4 @@ WHERE wa_account_id=?
 	otpCount, _ := otpResult.RowsAffected()
 	contactCount, _ := contactResult.RowsAffected()
 	return &waappv1.DeleteWAContactResponse{Deleted: messageCount+otpCount+contactCount > 0, DeletedMessageCount: int32(messageCount)}, nil
-}
-
-func (s *SQLiteStore) enrichWAContactMessageStats(ctx context.Context, waAccountIDValue string, contact *waappv1.WAContact) error {
-	refs := wamodel.ContactMessageRefs(contact)
-	primaryRef := sqliteContactRef(refs, 0)
-	secondaryRef := sqliteContactRef(refs, 1)
-	jidRef := sqliteContactRef(refs, 2)
-	var messageCount int32
-	var unreadCount int32
-	var lastMessageAt int64
-	if err := s.queries.QueryRowContext(ctx, `SELECT COUNT(*),COALESCE(SUM(unread),0),COALESCE(MAX(received_at),0) FROM (
- SELECT MIN(m.received_at) AS received_at,
- CASE WHEN MAX(json_extract(m.payload,'$.read_at')) IS NULL AND COALESCE(json_extract(m.payload,'$.direction'),'ACCOUNT_MESSAGE_DIRECTION_INBOUND')='ACCOUNT_MESSAGE_DIRECTION_INBOUND' THEN 1 ELSE 0 END AS unread,
- MAX(COALESCE(json_extract(m.payload,'$.delete_status'),'')='MESSAGE_DELETE_STATUS_DELETED_FOR_ME') AS removed
- FROM wa_sqlite_inbound_messages m JOIN wa_sqlite_message_sessions s ON s.id=m.message_session_id
- WHERE s.wa_account_id=? AND json_extract(m.payload,'$.kind')=?
- AND COALESCE(NULLIF(json_extract(m.payload,'$.contact_ref'),''),json_extract(m.payload,'$.sender_ref')) IN (?,?,?)
- GROUP BY COALESCE(NULLIF(json_extract(m.payload,'$.provider_message_id'),''),m.id),COALESCE(json_extract(m.payload,'$.sender_ref'),''),COALESCE(json_extract(m.payload,'$.direction'),'ACCOUNT_MESSAGE_DIRECTION_INBOUND')
-) logical WHERE removed=0`,
-		waAccountIDValue, waappv1.InboundMessageKind_INBOUND_MESSAGE_KIND_MESSAGE.String(), primaryRef, secondaryRef, jidRef).Scan(&messageCount, &unreadCount, &lastMessageAt); err != nil {
-		return err
-	}
-	contact.MessageCount = messageCount
-	contact.UnreadCount = unreadCount
-	if lastMessageAt > 0 {
-		contact.LastMessageAt = shared.ProtoTimestamp(time.Unix(0, lastMessageAt).UTC())
-	}
-	preview, err := s.latestWAContactMessagePreview(ctx, waAccountIDValue, primaryRef, secondaryRef, jidRef)
-	if err != nil {
-		return err
-	}
-	contact.LastMessagePreview = preview
-	return nil
-}
-
-func (s *SQLiteStore) latestWAContactMessagePreview(ctx context.Context, waAccountIDValue string, primaryRef string, secondaryRef string, jidRef string) (string, error) {
-	row := s.queries.QueryRowContext(ctx, `SELECT m.payload, COALESCE((
-  SELECT d.payload
-  FROM wa_sqlite_decrypted_messages d
-  WHERE d.message_id=m.id
-  ORDER BY d.decrypted_at DESC, d.id DESC
-  LIMIT 1
-), '')
-FROM wa_sqlite_inbound_messages m
-JOIN wa_sqlite_message_sessions s ON s.id=m.message_session_id
-WHERE s.wa_account_id=?
-  AND json_extract(m.payload, '$.kind')=?
-  AND COALESCE(NULLIF(json_extract(m.payload, '$.contact_ref'), ''), json_extract(m.payload, '$.sender_ref')) IN (?, ?, ?)
-  AND COALESCE(json_extract(m.payload, '$.delete_status'), 'MESSAGE_DELETE_STATUS_NOT_DELETED')<>'MESSAGE_DELETE_STATUS_DELETED_FOR_ME'
-ORDER BY m.received_at DESC, m.id DESC
-LIMIT 1`, waAccountIDValue, waappv1.InboundMessageKind_INBOUND_MESSAGE_KIND_MESSAGE.String(), primaryRef, secondaryRef, jidRef)
-	message, decrypted, err := scanSQLiteAccountMessageRow(row)
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return "", nil
-		}
-		return "", err
-	}
-	text := decrypted.GetPlaintextText()
-	return wamodel.ContactMessagePreview(text.GetValue(), text.GetRedactedValue(), message.GetPayloadRef(), message.GetEncryptionState()), nil
-}
-
-func sqliteContactRef(refs []string, index int) string {
-	if index >= 0 && index < len(refs) {
-		return refs[index]
-	}
-	return ""
 }
