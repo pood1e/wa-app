@@ -3,7 +3,7 @@ import { ClientPlatform } from '../proto/byte/v/forge/waapp/protocol/v1/account'
 import { AccountAddStatus, type AccountAddFlow } from '../proto/byte/v/forge/waapp/v1/account_add';
 import { WaErrorCode } from '../proto/byte/v/forge/waapp/v1/common';
 import { AccountProbeStatus, VerificationDeliveryMethod as Method, VerificationRequestStatus } from '../proto/byte/v/forge/waapp/v1/registration';
-import { addingError, addingStatus, canRecoverRegistration, canSubmitCode, canSubmitPassword, channelState, isTransferMethod, verificationMethodVisible } from './wa-account-add-state';
+import { addingError, addingStatus, canRecoverRegistration, canRequestCode, canSubmitCode, canSubmitPassword, channelState, isTransferMethod, verificationMethodVisible } from './wa-account-add-state';
 
 const observed = '2026-01-01T00:00:00Z';
 const start = Date.parse(observed);
@@ -25,6 +25,37 @@ function readyFlow(): AccountAddFlow {
 }
 
 describe('verification availability', () => {
+  it('shows supported channels and cooling channels while omitting unavailable alternatives', () => {
+    const flow = readyFlow();
+    expect(verificationMethodVisible(flow, Method.VERIFICATION_DELIVERY_METHOD_SMS, false)).toBe(true);
+    expect(verificationMethodVisible(flow, Method.VERIFICATION_DELIVERY_METHOD_EMAIL_OTP, false)).toBe(false);
+    flow.probe!.method_statuses = [{ delivery_method: Method.VERIFICATION_DELIVERY_METHOD_SMS, available: false, cooldown: '120s' }];
+    expect(verificationMethodVisible(flow, Method.VERIFICATION_DELIVERY_METHOD_SMS, false)).toBe(true);
+    flow.probe!.method_statuses[0].cooldown = '0s';
+    expect(verificationMethodVisible(flow, Method.VERIFICATION_DELIVERY_METHOD_SMS, false)).toBe(false);
+  });
+
+  it('offers explicit resend while waiting and retains the server cooldown', () => {
+    const flow = readyFlow();
+    flow.status = AccountAddStatus.ACCOUNT_ADD_STATUS_WAITING_CODE;
+    flow.verification = {
+      verification_request_id: 'synthetic-verification', wa_account_id: '', client_profile_id: '',
+      delivery_method: Method.VERIFICATION_DELIVERY_METHOD_SMS,
+      status: VerificationRequestStatus.VERIFICATION_REQUEST_STATUS_SENT,
+      expected_code_length: 6, requested_at: observed, expires_at: undefined,
+      last_error: undefined, retry_after: '120s', method_statuses: [],
+    };
+    expect(canRequestCode(flow)).toBe(true);
+    expect(channelState(flow, Method.VERIFICATION_DELIVERY_METHOD_SMS, start + 119_000)).toEqual({ available: false, remaining: 1 });
+    expect(channelState(flow, Method.VERIFICATION_DELIVERY_METHOD_SMS, start + 120_000)).toEqual({ available: true, remaining: 0 });
+    flow.status = AccountAddStatus.ACCOUNT_ADD_STATUS_OUTCOME_UNKNOWN;
+    expect(canRequestCode(flow)).toBe(false);
+    expect(canRecoverRegistration(flow)).toBe(true);
+    flow.status = AccountAddStatus.ACCOUNT_ADD_STATUS_WAITING_CODE;
+    flow.verification.delivery_method = Method.VERIFICATION_DELIVERY_METHOD_ACCOUNT_TRANSFER;
+    expect(canRequestCode(flow)).toBe(false);
+  });
+
   it('shows a required next channel across the original adding source without resending a code', () => {
     const flow = readyFlow();
     flow.source = { transfer: {} };

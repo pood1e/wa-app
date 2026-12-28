@@ -105,6 +105,10 @@ func TestWaitingCodeRequiresConfirmedVerification(t *testing.T) {
 		if response.GetError() == nil || protocol.submits.Load() != 0 {
 			t.Fatal("waiting-code state bypassed delivery confirmation")
 		}
+		response, _ = service.RequestAccountAddCode(t.Context(), &waappv1.RequestAccountAddCodeRequest{Context: requestContext("unconfirmed-resend"), FlowId: id, DeliveryMethod: sms})
+		if response.GetError() == nil || protocol.codes.Load() != 0 {
+			t.Fatal("waiting-code state resent without a confirmed delivery")
+		}
 	}
 }
 

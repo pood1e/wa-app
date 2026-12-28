@@ -9,7 +9,11 @@ export function isTransferMethod(method?: VerificationDeliveryMethod) {
 
 export function verificationMethodVisible(flow: AccountAddFlow | null, method: VerificationDeliveryMethod, transfer: boolean) {
   const required = requiredVerificationMethod(flow);
-  return required ? method === required : isTransferMethod(method) === transfer;
+  if (required) return method === required;
+  if (isTransferMethod(method) !== transfer) return false;
+  const statuses = flow?.verification?.method_statuses?.length ? flow.verification.method_statuses : flow?.probe?.method_statuses;
+  const status = statuses?.find((value) => value.delivery_method === method);
+  return status ? status.available || Number.parseFloat(status.cooldown || '0') > 0 : Boolean(flow?.probe?.supported_methods?.includes(method));
 }
 
 export function requiredVerificationMethod(flow: AccountAddFlow | null) {
@@ -21,6 +25,12 @@ export function canSubmitCode(flow: AccountAddFlow | null) {
   return !flow?.password_challenge && (flow?.status === AccountAddStatus.ACCOUNT_ADD_STATUS_WAITING_CODE || flow?.status === AccountAddStatus.ACCOUNT_ADD_STATUS_OUTCOME_UNKNOWN) &&
     (flow.verification?.status === VerificationRequestStatus.VERIFICATION_REQUEST_STATUS_SENT ||
       flow.verification?.status === VerificationRequestStatus.VERIFICATION_REQUEST_STATUS_WAITING);
+}
+
+export function canRequestCode(flow: AccountAddFlow | null) {
+  return flow?.status === AccountAddStatus.ACCOUNT_ADD_STATUS_READY ||
+    (flow?.status === AccountAddStatus.ACCOUNT_ADD_STATUS_WAITING_CODE && canSubmitCode(flow) &&
+      flow.verification?.delivery_method !== VerificationDeliveryMethod.VERIFICATION_DELIVERY_METHOD_ACCOUNT_TRANSFER);
 }
 
 export function canSubmitPassword(flow: AccountAddFlow | null) {

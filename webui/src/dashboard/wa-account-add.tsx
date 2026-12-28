@@ -15,7 +15,7 @@ import { WaErrorCode } from '../proto/byte/v/forge/waapp/v1/common';
 import type { WAAccount } from '../proto/byte/v/forge/waapp/v1/profile';
 import { VerificationDeliveryMethod } from '../proto/byte/v/forge/waapp/v1/registration';
 import { beginAccountAdd, cancelAccountAdd, deliverAccountAdd, getAccountAdd, requestAccountAddCode, submitAccountAddCode, submitAccountAddPassword } from './wa-account-add-api';
-import { addingError, addingStatus, canRecoverRegistration, canSubmitCode, canSubmitPassword, channelState, isTransferMethod, requiredVerificationMethod, verificationMethodVisible } from './wa-account-add-state';
+import { addingError, addingStatus, canRecoverRegistration, canRequestCode, canSubmitCode, canSubmitPassword, channelState, isTransferMethod, requiredVerificationMethod, verificationMethodVisible } from './wa-account-add-state';
 import { WhatsAppIcon } from './wa-brand-icon';
 import { WaRegistrationOtpCard } from './wa-registration-otp-card';
 import { WaAccountProxyFields } from './wa-account-proxy-fields';
@@ -165,9 +165,9 @@ export function WaAccountAdd({ account, disabled, onChanged, onDone, onError }: 
           </div>
         </details>}
         {!locked && !accepted && !samePhone ? <Button className="h-11 w-full rounded-full" disabled={busy || disabled || !resolved.target || !validAccountProxy(proxy)} aria-label="检测验证通道" onClick={() => void probe()}>下一步<ArrowRight className="size-4" /></Button> : null}
-        {!locked && !accepted && samePhone && <div className="grid gap-2 sm:grid-cols-2">{methods.filter((method) => verificationMethodVisible(flow, method.value, transfer)).map((method) => {
+        {samePhone && canRequestCode(flow) && <div className="grid gap-2 sm:grid-cols-2">{methods.filter((method) => verificationMethodVisible(flow, method.value, transfer)).map((method) => {
           const state = channelState(samePhone ? flow : null, method.value, now);
-          return <Button className="h-10 rounded-full" key={method.value} variant="outline" disabled={busy || disabled || !state.available || flow?.status !== AccountAddStatus.ACCOUNT_ADD_STATUS_READY} onClick={() => void run(() => requestAccountAddCode(flow?.flow_id || '', method.value))}>{method.label}{state.remaining > 0 ? ` · ${state.remaining} 秒` : ''}</Button>;
+          return <Button className="h-10 rounded-full" key={method.value} variant="outline" disabled={busy || disabled || !state.available} onClick={() => void run(() => requestAccountAddCode(flow?.flow_id || '', method.value))}>{waiting ? `重新获取 · ${method.label}` : method.label}{state.remaining > 0 ? ` · ${state.remaining} 秒` : ''}</Button>;
         })}</div>}
         {transfer && !waiting && !accepted && <p className="text-center text-xs leading-5 text-muted-foreground">请保持旧设备上的 WhatsApp 在线，以接收转移验证码。</p>}
         {noTransferChannel && <p role="status" className="text-sm text-muted-foreground">该号码当前没有可用的旧设备验证通道，可返回注册账号使用短信或语音验证。</p>}
