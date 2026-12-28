@@ -13,7 +13,12 @@ import (
 
 func (s *Service) RequestAccountAddCode(ctx context.Context, req *waappv1.RequestAccountAddCodeRequest) (*waappv1.AccountAddResponse, error) {
 	return s.operate(ctx, req.GetFlowId(), req, func(ctx context.Context, current *flow) error {
-		if current.snapshot.GetStatus() != waappv1.AccountAddStatus_ACCOUNT_ADD_STATUS_READY {
+		status := current.snapshot.GetStatus()
+		verification := current.snapshot.GetVerification()
+		waiting := status == waappv1.AccountAddStatus_ACCOUNT_ADD_STATUS_WAITING_CODE && current.snapshot.GetPasswordChallenge() == nil &&
+			verification.GetDeliveryMethod() != waappv1.VerificationDeliveryMethod_VERIFICATION_DELIVERY_METHOD_ACCOUNT_TRANSFER &&
+			(verification.GetStatus() == waappv1.VerificationRequestStatus_VERIFICATION_REQUEST_STATUS_SENT || verification.GetStatus() == waappv1.VerificationRequestStatus_VERIFICATION_REQUEST_STATUS_WAITING)
+		if status != waappv1.AccountAddStatus_ACCOUNT_ADD_STATUS_READY && !waiting {
 			return conflict("account adding flow cannot request a code in its current state")
 		}
 		method := req.GetDeliveryMethod()
