@@ -51,7 +51,7 @@ func (e *accountSettingsService) applyAccountSecurity(ctx context.Context, input
 }
 
 func (e *engineCore) accountSecurityMEX(ctx context.Context, input wacore.EngineAccountSettingsInput, state *pstate.NativeState, sender AccountSettingsIQSender, op security.Operation, variables any) (json.RawMessage, error) {
-	typ, err := op.ResponseType()
+	operation, err := op.Resolve(state.Client.GetPlatform())
 	if err != nil {
 		return nil, errors.New("account security response schema is unavailable")
 	}
@@ -61,7 +61,7 @@ func (e *engineCore) accountSecurityMEX(ctx context.Context, input wacore.Engine
 	if err != nil {
 		return nil, errors.New("account security request could not be encoded")
 	}
-	node := wire.ChatdNode{Tag: "iq", Attrs: map[string]string{"id": e.ids.NewID("waiq_"), "to": "s.whatsapp.net", "xmlns": "w:mex", "type": "get"}, Content: []wire.ChatdNode{{Tag: "query", Attrs: map[string]string{"query_id": op.DocumentID()}, Content: payload}}}
+	node := wire.ChatdNode{Tag: "iq", Attrs: map[string]string{"id": e.ids.NewID("waiq_"), "to": "s.whatsapp.net", "xmlns": "w:mex", "type": "get"}, Content: []wire.ChatdNode{{Tag: "query", Attrs: map[string]string{"query_id": operation.DocumentID}, Content: payload}}}
 	response, update, err := sender.SendIQ(ctx, *state, input.RegisteredIdentityID, input.AppVersion, node, AccountSettingsIQTimeoutMessage)
 	if ApplyChatdSessionUpdateState(state, update) {
 		if saveErr := e.SaveState(ctx, input.ClientProfileID, *state); saveErr != nil {
@@ -83,7 +83,7 @@ func (e *engineCore) accountSecurityMEX(ctx context.Context, input wacore.Engine
 		return nil, errors.New("account security response body is invalid")
 	}
 	format := result.Attrs["format"]
-	data, decodeErr := graph.Decode(raw, format, typ)
+	data, decodeErr := graph.Decode(raw, format, operation.ResponseType)
 	if decodeErr != nil {
 		log.Printf("WA account security GraphQL op=%s format=%s bytes=%d failed=true", op, format, len(raw))
 	}

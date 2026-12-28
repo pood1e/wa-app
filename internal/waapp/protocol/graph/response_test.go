@@ -1,8 +1,6 @@
 package graph_test
 
 import (
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -12,30 +10,10 @@ import (
 	"github.com/beeper/argo-go/wire"
 	"github.com/elliotchance/orderedmap/v3"
 
+	protocolv1 "github.com/pood1e/wa-app/gen/go/byte/v/forge/waapp/protocol/v1"
 	"github.com/pood1e/wa-app/internal/waapp/protocol/graph"
 	"github.com/pood1e/wa-app/internal/waapp/protocol/security"
 )
-
-func TestNativeArgoPasswordStatus(t *testing.T) {
-	wt, err := security.HasPassword.ResponseType()
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := hex.DecodeString("040c000000000303")
-	data, err := graph.Decode(raw, "argo", wt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var result struct {
-		Status *struct {
-			Has     bool `json:"has_password"`
-			Upgrade bool `json:"upgrade_needed"`
-		} `json:"xwa2_has_password"`
-	}
-	if json.Unmarshal(data, &result) != nil || result.Status == nil || result.Status.Has || result.Status.Upgrade {
-		t.Fatal("native Argo status did not decode")
-	}
-}
 
 func TestGraphQLErrorsDoNotExposeBodies(t *testing.T) {
 	for _, raw := range []string{
@@ -63,11 +41,11 @@ func TestGraphQLWithoutFormatUsesJSON(t *testing.T) {
 }
 
 func TestNativeArgoErrorPathsAndExtensions(t *testing.T) {
-	typ, err := security.GetCertificates.ResponseType()
+	operation, err := security.GetCertificates.Resolve(protocolv1.ClientPlatform_CLIENT_PLATFORM_ANDROID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := typ.(wire.RecordType)
+	fixture := operation.ResponseType.(wire.RecordType)
 	fixture.Fields = append([]wire.Field(nil), fixture.Fields...)
 	fixture.Fields[1].Of = wire.ArrayType{Of: wire.RecordType{Fields: []wire.Field{
 		{Name: "message", Of: wire.NewBlockType(wire.String, "String", true)},
@@ -94,7 +72,7 @@ func TestNativeArgoErrorPathsAndExtensions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = graph.Decode(raw.Bytes(), "argo", typ)
+	_, err = graph.Decode(raw.Bytes(), "argo", operation.ResponseType)
 	var rejection graph.ResponseError
 	if !errors.As(err, &rejection) || rejection.Extensions.Code != 400 || graph.Retryable(err) || strings.Contains(err.Error(), "synthetic-secret") {
 		t.Fatal("native Argo error code was hidden by an error-path or metadata decoding failure")

@@ -1,0 +1,60 @@
+[
+  {
+    "operation": "GetTwofaQuery",
+    "document_id": "27607098285573573",
+    "data": {
+      "__typename": "Query",
+      "strong_id__": "fixture-twofa",
+      "xwa2_get_twofa": {
+        "twofa_enabled": true,
+        "twofa_methods": [
+          null,
+          {
+            "method": "email",
+            "value": "fixture@example.invalid",
+            "state": null
+          }
+        ],
+        "is_device_trusted": true,
+        "latitude": 1.25,
+        "longitude": 2.5
+      }
+    },
+    "argo_hex": "18425175657279656d61696c66697874757265406578616d706c652e696e76616c69641a666978747572652d74776f666120000000000000f43f000000000000044020000a1a00020401000a2e010200000303"
+  },
+  {
+    "operation": "HasPasswordQuery",
+    "document_id": "25386132944400003",
+    "data": {
+      "__typename": "Query",
+      "strong_id__": null,
+      "xwa2_has_password": {
+        "has_password": true,
+        "upgrade_needed": false
+      }
+    },
+    "argo_hex": "180a517565727910000a010002000303"
+  },
+  {
+    "operation": "WWWGetCertificates",
+    "document_id": "26134625216181237",
+    "data": {
+      "__typename": "Query",
+      "strong_id__": "fixture-certificates",
+      "xwa2_ent_get_certificates": {
+        "encryption_pem": {
+          "pem": "encryption-fixture",
+          "ttl": 432000,
+          "key_id": 1
+        },
+        "signature_pem": null,
+        "password_pem": {
+          "pem": "password-fixture",
+          "ttl": 432000,
+          "key_id": 7
+        }
+      }
+    },
+    "argo_hex": "184e5175657279656e6372797074696f6e2d6669787475726570617373776f72642d6669787475726528666978747572652d6365727469666963617465731080de340280de340e1c000a280024000001002000000303"
+  }
+]

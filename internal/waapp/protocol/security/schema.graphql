@@ -1,4 +1,7 @@
+scalar XWA2Binary @ArgoCodec(codec: BYTES)
+
 type Query {
+  strong_id__: ID
   xwa2_get_twofa: Twofa
   xwa2_has_password: HasPassword
   xwa2_ent_get_certificates: Certificates!
@@ -21,7 +24,7 @@ type HasPassword { has_password: Boolean! upgrade_needed: Boolean }
 type SetTwofa { success: Boolean! twofa_already_enabled: Boolean is_device_trusted: Boolean }
 type Certificates { encryption_pem: Certificate signature_pem: Certificate password_pem: Certificate }
 type Certificate { pem: String ttl: Int key_id: Int }
-type CanonicalUser { encrypted_fbid_and_access_token: EncryptedValue }
+type CanonicalUser { encrypted_fbid_and_access_token: EncryptedValue lid: String }
 type RefreshedCanonicalUser { encrypted_fbid_and_access_token: EncryptedValue! }
 type EncryptedValue { key: String! data: String! tag: String! nonce: String! algorithm: String! }
-type RecoveryNonce { fbid: String! }
+type RecoveryNonce { fbid: String! encrypted_fbid: XWA2Binary }
